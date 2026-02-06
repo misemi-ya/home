@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Where is that?</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* --- デザイン定義 --- */
+        :root {
+            --primary-color: #4a90e2;
+            --danger-color: #ff4757;
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-main: #333333;
+            --text-sub: #888888;
+            --shadow: 0 4px 12px rgba(0,0,0,0.1);
+            --radius: 16px;
+        }
+
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            margin: 0; padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* --- ログイン画面 --- */
+        #login-screen {
+            position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: var(--bg-color);
+            z-index: 9999;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            padding: 20px; box-sizing: border-box;
+        }
+        .login-card {
+            background: white; padding: 30px;
+            border-radius: 20px; box-shadow: var(--shadow);
+            width: 100%; max-width: 350px; text-align: center;
+        }
+        .login-card h2 { margin-top: 0; color: var(--primary-color); }
+
+        .btn-google {
+            background: white; color: #757575;
+            border: 1px solid #ddd;
+            margin-top: 10px;
+            display: flex; align-items: center; justify-content: center;
+            gap: 10px;
+            transition: background 0.2s;
+        }
+        .btn-google:active { background: #f1f1f1; }
+        .google-icon { width: 18px; height: 18px; }
+
+        .divider {
+            display: flex; align-items: center;
+            color: #999; font-size: 12px; margin: 20px 0;
+        }
+        .divider::before, .divider::after {
+            content: ""; flex: 1; height: 1px; background: #ddd;
+        }
+        .divider::before { margin-right: 10px; }
+        .divider::after { margin-left: 10px; }
+
+        /* --- アプリ画面 --- */
+        #app-screen { display: none; }
+
+        header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 10px 20px;
+            position: sticky; top: 0; z-index: 100;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            display: flex; align-items: center; gap: 10px;
+        }
+
+        .search-container { position: relative; flex-grow: 1; }
+        .search-bar {
+            width: 100%; height: 44px;
+            border: none; background: #eaeef1; border-radius: 22px;
+            padding-left: 40px; font-size: 16px; outline: none;
+            box-sizing: border-box;
+        }
+        .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #999; }
+
+        .logout-btn-icon {
+            width: 44px; height: 44px; border: none; background: transparent; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; cursor: pointer; color: #888;
+            transition: all 0.2s;
+        }
+        .logout-btn-icon:hover { background-color: #fff0f1; color: var(--danger-color); transform: scale(1.1); }
+        .logout-btn-icon svg { width: 24px; height: 24px; stroke-width: 2; }
+
+        .grid-container {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 16px; padding: 20px; padding-bottom: 100px;
+            max-width: 1000px; margin: 0 auto;
+        }
+        .item-card {
+            background: var(--card-bg); border-radius: var(--radius);
+            box-shadow: var(--shadow); overflow: hidden; cursor: pointer;
+            animation: fadeIn 0.5s ease-out; position: relative;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .image-wrapper { width: 100%; aspect-ratio: 1 / 1; background: #eee; }
+        .item-card img { width: 100%; height: 100%; object-fit: cover; }
+        .item-info { padding: 12px; }
+        .item-name { font-weight: 700; font-size: 16px; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .item-location { font-size: 13px; color: var(--text-sub); }
+
+        .fab {
+            position: fixed; bottom: 30px; right: 30px;
+            width: 60px; height: 60px; background: var(--primary-color);
+            border-radius: 50%; box-shadow: 0 4px 15px rgba(74, 144, 226, 0.4);
+            display: flex; align-items: center; justify-content: center;
+            color: white; font-size: 32px; cursor: pointer; border: none; z-index: 150;
+            transition: transform 0.2s;
+        }
+        .fab:active { transform: scale(0.9); }
+
+        .modal {
+            display: none; position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%; background: rgba(0,0,0,0.6);
+            z-index: 200; justify-content: center; align-items: flex-end; backdrop-filter: blur(4px);
+        }
+        @media (min-width: 600px) { .modal { align-items: center; } }
+        .modal-content {
+            background: white; width: 100%; max-width: 500px;
+            border-radius: 24px 24px 0 0; padding: 24px; box-sizing: border-box;
+            max-height: 90vh; overflow-y: auto;
+            animation: slideUp 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        @media (min-width: 600px) { .modal-content { border-radius: 24px; animation: popIn 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); } }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        @keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        .input-field {
+            width: 100%; padding: 16px; margin-bottom: 16px;
+            border: 1px solid #ddd; border-radius: 14px;
+            font-size: 16px; box-sizing: border-box; background: #f9f9f9;
+        }
+        .input-field:focus { outline: none; border-color: var(--primary-color); background: #fff; }
+
+        .btn {
+            width: 100%; padding: 16px; border: none; border-radius: 14px;
+            font-size: 16px; font-weight: bold; cursor: pointer; transition: opacity 0.2s;
+        }
+        .btn:active { opacity: 0.7; }
+        .btn-primary { background: var(--primary-color); color: white; }
+        .btn-secondary { background: #f0f0f0; color: #555; margin-top: 10px; }
+        .btn-danger { background: var(--danger-color); color: white; }
+
+        .logout-confirm-content { text-align: center; }
+        .logout-icon-large { font-size: 40px; margin-bottom: 10px; }
+        .file-upload { border: 2px dashed #ddd; border-radius: 12px; padding: 20px; text-align: center; margin-bottom: 20px; position: relative; }
+        .file-upload input { position: absolute; top:0; left:0; width:100%; height:100%; opacity:0; }
+        #preview-image { max-width: 100%; border-radius: 8px; display: none; margin-top: 10px; }
+        .loading-state { text-align: center; padding: 40px; color: var(--text-sub); }
+        .error-msg { color: var(--danger-color); font-size: 14px; margin-bottom: 10px; display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="login-card">
+            <div style="font-size: 40px; margin-bottom: 10px;">🏠</div>
+            <h2>Where is that?</h2>
+            <p style="font-size:14px; color:#666; margin-bottom:20px;">日本ミセミーヤホールディングス株式会社<br>職場アカウントでログイン</p>
+            
+            <input type="email" id="login-email" class="input-field" placeholder="メールアドレス">
+            <input type="password" id="login-pass" class="input-field" placeholder="パスワード">
+            <div id="login-error" class="error-msg">認証エラー</div>
+            
+            <button class="btn btn-primary" id="login-btn">ログイン</button>
+
+            <div class="divider">または</div>
+            <button class="btn btn-google" id="google-login-btn">
+                <svg class="google-icon" viewBox="0 0 48 48">
+                    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
+                    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path>
+                    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path>
+                    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path>
+                </svg>
+                Googleでログイン
+            </button>
+        </div>
+    </div>
+
+    <div id="app-screen">
+        <header>
+            <div class="search-container">
+                <span class="search-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                </span>
+                <input type="text" id="search-input" class="search-bar" placeholder="何を探していますか？">
+            </div>
+            
+            <button id="logout-trigger-btn" class="logout-btn-icon" aria-label="ログアウト">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                    <polyline points="16 17 21 12 16 7"></polyline>
+                    <line x1="21" y1="12" x2="9" y2="12"></line>
+                </svg>
+            </button>
+        </header>
+
+        <div class="grid-container" id="item-grid">
+            <div class="loading-state">読み込み中...</div>
+        </div>
+
+        <button class="fab" id="open-modal-btn">+</button>
+
+        <div class="modal" id="add-modal">
+            <div class="modal-content">
+                <h3 style="margin-top:0">アイテムを登録</h3>
+                <div class="file-upload">
+                    <span id="upload-text">📷 写真を撮る / 選ぶ</span>
+                    <input type="file" id="image-input" accept="image/*">
+                    <img id="preview-image" src="" alt="">
+                </div>
+                <input type="text" id="name-input" class="input-field" placeholder="名前">
+                <input type="text" id="location-input" class="input-field" placeholder="場所">
+                <button class="btn btn-primary" id="save-btn">保存</button>
+                <button class="btn btn-secondary" id="close-modal-btn">キャンセル</button>
+            </div>
+        </div>
+
+        <div class="modal" id="logout-modal">
+            <div class="modal-content logout-confirm-content">
+                <div class="logout-icon-large">👋</div>
+                <h3 style="margin: 0 0 10px 0;">ログアウトしますか？</h3>
+                <p style="color:#666; margin-bottom: 20px;">次回使うときは再度ログインが必要です。</p>
+                <button class="btn btn-danger" id="confirm-logout-btn">ログアウトする</button>
+                <button class="btn btn-secondary" id="cancel-logout-btn">キャンセル</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // ★★★ここに許可したいメールアドレスを列挙します★★★
+        // コンマ区切りで複数追加できます: ['me@gmail.com', 'papa@gmail.com', 'mama@gmail.com']
+        const allowedEmails = [
+        　'ms.university.share@gmail.com', 
+          'satokoda123@gmail.com',
+          'tianzhongd447@gmail.com',
+          'university.info@misemi-ya.net',
+          'u0626241@misemi-ya.net'
+        ];
+
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } 
+        from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp } 
+        from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        // 設定
+        const firebaseConfig = {
+            apiKey: "AIzaSyD5UYUtQawzuJpGqroaEd8E9-gziQ7wSNg",
+            authDomain: "whare-is-that.firebaseapp.com",
+            projectId: "whare-is-that",
+            storageBucket: "whare-is-that.firebasestorage.app",
+            messagingSenderId: "206064976626",
+            appId: "1:206064976626:web:a53a8a239d8d570221866b",
+            measurementId: "G-9RJP0XCN1K"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        const googleProvider = new GoogleAuthProvider();
+
+        // UI取得
+        const loginScreen = document.getElementById('login-screen');
+        const appScreen = document.getElementById('app-screen');
+        const loginBtn = document.getElementById('login-btn');
+        const googleLoginBtn = document.getElementById('google-login-btn');
+        const logoutTriggerBtn = document.getElementById('logout-trigger-btn');
+        const logoutModal = document.getElementById('logout-modal');
+        const confirmLogoutBtn = document.getElementById('confirm-logout-btn');
+        const cancelLogoutBtn = document.getElementById('cancel-logout-btn');
+
+        const loginEmail = document.getElementById('login-email');
+        const loginPass = document.getElementById('login-pass');
+        const loginError = document.getElementById('login-error');
+
+        let unsubscribe = null;
+
+        // --- 認証監視 & メールアドレス制限 ---
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                // ここでメールアドレスチェック！
+                if (allowedEmails.includes(user.email)) {
+                    // OKな場合
+                    loginScreen.style.display = 'none';
+                    appScreen.style.display = 'block';
+                    startApp();
+                } else {
+                    // NGな場合：即ログアウトさせる
+                    console.log("Unauth email:", user.email);
+                    signOut(auth).then(() => {
+                        loginError.textContent = "このアカウントは許可されていません。";
+                        loginError.style.display = 'block';
+                    });
+                }
+            } else {
+                loginScreen.style.display = 'flex';
+                appScreen.style.display = 'none';
+                if (unsubscribe) unsubscribe();
+            }
+        });
+
+        // メールログイン
+        loginBtn.addEventListener('click', () => {
+            const email = loginEmail.value;
+            const pass = loginPass.value;
+            loginError.style.display = 'none';
+            loginBtn.textContent = '...';
+
+            // メールログインの場合も、一応リストにあるかチェックしてから問い合わせる（親切設計）
+            if (!allowedEmails.includes(email)) {
+                loginError.textContent = "このメールアドレスは登録されていません";
+                loginError.style.display = 'block';
+                loginBtn.textContent = 'ログイン';
+                return;
+            }
+
+            signInWithEmailAndPassword(auth, email, pass)
+                .then(() => loginBtn.textContent = 'ログイン')
+                .catch((error) => {
+                    console.error(error);
+                    loginError.textContent = "パスワードが違います";
+                    loginError.style.display = 'block';
+                    loginBtn.textContent = 'ログイン';
+                });
+        });
+
+        // Googleログイン
+        googleLoginBtn.addEventListener('click', () => {
+            loginError.style.display = 'none';
+            signInWithPopup(auth, googleProvider)
+                .then((result) => {
+                    // onAuthStateChangedでチェックするのでここでは何もしない
+                }).catch((error) => {
+                    console.error(error);
+                    loginError.textContent = "ログインに失敗しました";
+                    loginError.style.display = 'block';
+                });
+        });
+
+        // ログアウト処理
+        logoutTriggerBtn.addEventListener('click', () => logoutModal.style.display = 'flex');
+        confirmLogoutBtn.addEventListener('click', () => { signOut(auth); logoutModal.style.display = 'none'; });
+        cancelLogoutBtn.addEventListener('click', () => logoutModal.style.display = 'none');
+        logoutModal.addEventListener('click', (e) => { if (e.target === logoutModal) logoutModal.style.display = 'none'; });
+
+
+        // --- メインアプリ機能 ---
+        const itemGrid = document.getElementById('item-grid');
+        const addModal = document.getElementById('add-modal');
+        const openModalBtn = document.getElementById('open-modal-btn');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const saveBtn = document.getElementById('save-btn');
+        const imageInput = document.getElementById('image-input');
+        const previewImage = document.getElementById('preview-image');
+        const uploadText = document.getElementById('upload-text');
+        const nameInput = document.getElementById('name-input');
+        const locationInput = document.getElementById('location-input');
+        const searchInput = document.getElementById('search-input');
+
+        let currentImageBase64 = null;
+        let allItems = [];
+
+        function startApp() {
+            if (unsubscribe) unsubscribe();
+            const q = query(collection(db, "items"), orderBy("timestamp", "desc"));
+            unsubscribe = onSnapshot(q, (snapshot) => {
+                allItems = [];
+                itemGrid.innerHTML = ''; 
+                if (snapshot.empty) {
+                    itemGrid.innerHTML = '<div class="loading-state">アイテムがありません。<br>+ から追加してください。</div>';
+                    return;
+                }
+                snapshot.forEach((doc) => {
+                    const item = doc.data();
+                    allItems.push(item);
+                    renderItem(item);
+                });
+            }, (error) => {
+                // データベースのルールで弾かれた場合のエラーハンドリング
+                console.error("Permission denied:", error);
+                itemGrid.innerHTML = '<div class="loading-state" style="color:red">データの読み込み権限がありません。<br>管理者に確認してください。</div>';
+            });
+        }
+
+        function renderItem(item) {
+            const card = document.createElement('div');
+            card.className = 'item-card';
+            card.onclick = () => alert(`【${item.name}】\n📍 ${item.location}`);
+            card.innerHTML = `
+                <div class="image-wrapper"><img src="${item.image}" alt="${item.name}"></div>
+                <div class="item-info">
+                    <div class="item-name">${item.name}</div>
+                    <div class="item-location">${item.location}</div>
+                </div>
+            `;
+            itemGrid.appendChild(card);
+        }
+
+        searchInput.addEventListener('input', (e) => {
+            const keyword = e.target.value.toLowerCase();
+            itemGrid.innerHTML = '';
+            const filtered = allItems.filter(item => item.name.toLowerCase().includes(keyword) || item.location.toLowerCase().includes(keyword));
+            if(filtered.length === 0) itemGrid.innerHTML = '<div class="loading-state">見つかりませんでした</div>';
+            else filtered.forEach(item => renderItem(item));
+        });
+
+        saveBtn.addEventListener('click', async () => {
+            const name = nameInput.value;
+            const location = locationInput.value;
+            if (!name || !location) { alert('名前と場所を入力してください'); return; }
+            saveBtn.textContent = '保存中...';
+            try {
+                await addDoc(collection(db, "items"), {
+                    name, location,
+                    image: currentImageBase64 || 'https://via.placeholder.com/300?text=No+Image',
+                    timestamp: serverTimestamp()
+                });
+                closeModal();
+            } catch (e) { alert("保存エラー: " + e.message); }
+            finally { saveBtn.textContent = '保存'; }
+        });
+
+        imageInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const MAX_WIDTH = 600; 
+                    const scaleSize = MAX_WIDTH / img.width;
+                    if (img.width > MAX_WIDTH) { canvas.width = MAX_WIDTH; canvas.height = img.height * scaleSize; }
+                    else { canvas.width = img.width; canvas.height = img.height; }
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    currentImageBase64 = canvas.toDataURL('image/jpeg', 0.8);
+                    previewImage.src = currentImageBase64; previewImage.style.display = 'block'; uploadText.style.display = 'none';
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        function closeModal() { addModal.style.display = 'none'; }
+        openModalBtn.addEventListener('click', () => {
+            addModal.style.display = 'flex'; nameInput.value = ''; locationInput.value = ''; imageInput.value = ''; previewImage.style.display = 'none'; uploadText.style.display = 'block'; currentImageBase64 = null;
+        });
+        closeModalBtn.addEventListener('click', closeModal);
+        addModal.addEventListener('click', (e) => { if (e.target === addModal) closeModal(); });
+
+    </script>
+</body>
+</html>
